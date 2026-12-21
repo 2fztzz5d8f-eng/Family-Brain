@@ -1614,9 +1614,13 @@
 
           const delItemBtn = document.createElement('button');
           delItemBtn.type = 'button';
-          delItemBtn.className = 'text-slate-400 hover:text-rose-600 font-bold px-1';
+          delItemBtn.className = 'px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700';
           delItemBtn.textContent = '×';
-          delItemBtn.onclick = () => { proj.items = proj.items.filter((i) => i.id !== item.id); saveState(); renderProjectLists(); };
+          delItemBtn.onclick = () => {
+            proj.items = proj.items.filter((i) => i.id !== item.id);
+            saveState();
+            renderProjectLists();
+          };
 
           right.appendChild(editBtn);
           right.appendChild(delItemBtn);
@@ -1628,26 +1632,78 @@
 
         const form = document.createElement('form');
         form.className = 'flex gap-2 pt-1';
-        form.onsubmit = (e) => addProjectItem(e, proj.id);
+        form.onsubmit = (ev) => addProjectItem(ev, proj.id);
+
         const input = document.createElement('input');
-        input.type = 'text';
         input.id = `proj-item-input-${proj.id}`;
+        input.type = 'text';
         input.required = true;
-        input.placeholder = 'Packpunkt hinzufügen...';
+        input.placeholder = 'Neuer Punkt...';
         input.className = 'flex-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs bg-white';
-        const btn = document.createElement('button');
-        btn.type = 'submit';
-        btn.className = 'px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0';
-        btn.textContent = '+ Punkt';
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'submit';
+        addBtn.className = 'px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0';
+        addBtn.textContent = '+ Punkt';
+
         form.appendChild(input);
-        form.appendChild(btn);
+        form.appendChild(addBtn);
         card.appendChild(form);
+
         container.appendChild(card);
       });
     }
 
-    function addTodoItem(e) { e.preventDefault(); const t = document.getElementById('todoInput').value.trim(); if (!t) return; appState.todos.push({ id: 't-' + Date.now(), text: t, assignee: document.getElementById('todoAssigneeSelect').value, done: false, starReward: document.getElementById('todoStarRewardInput').checked }); document.getElementById('todoInput').value = ''; saveState(); renderTodos(); }
-    function renderTodos() { const ul = document.getElementById('todoList'); if (ul) ul.innerHTML = appState.todos.map((t) => `<li class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium">${t.assignee}: ${t.text}</li>`).join(''); }
+    function addTodoItem(e) {
+      e.preventDefault();
+      const t = document.getElementById('todoInput').value.trim();
+      if (!t) return;
+      appState.todos.push({
+        id: 't-' + Date.now(),
+        text: t,
+        assignee: document.getElementById('todoAssigneeSelect').value,
+        done: false,
+        starReward: document.getElementById('todoStarRewardInput').checked
+      });
+      document.getElementById('todoInput').value = '';
+      document.getElementById('todoStarRewardInput').checked = false;
+      saveState();
+      renderTodos();
+    }
+    function toggleTodoItem(id) {
+      const todo = (appState.todos || []).find((t) => t.id === id);
+      if (!todo) return;
+      const wasDone = !!todo.done;
+      todo.done = !wasDone;
+      if (!wasDone && todo.done && todo.starReward) {
+        changeFridaStars(1, false);
+      }
+      saveState();
+      renderTodos();
+    }
+    function deleteTodoItem(id) {
+      appState.todos = (appState.todos || []).filter((t) => t.id !== id);
+      saveState();
+      renderTodos();
+    }
+    function renderTodos() {
+      const ul = document.getElementById('todoList');
+      if (!ul) return;
+      if (!appState.todos || !appState.todos.length) {
+        ul.innerHTML = '<li class="px-3 py-2 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">Keine To-Dos vorhanden.</li>';
+        return;
+      }
+      ul.innerHTML = appState.todos.map((t) => `
+        <li class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodoItem('${t.id}')" class="rounded shrink-0" />
+            <span class="${t.done ? 'line-through text-slate-400' : 'text-slate-800'} truncate">${t.assignee}: ${t.text}</span>
+            ${t.starReward ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold shrink-0">⭐ +1</span>' : ''}
+          </label>
+          <button type="button" onclick="deleteTodoItem('${t.id}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold shrink-0" title="To-Do löschen">×</button>
+        </li>
+      `).join('');
+    }
     function addWishlistItem(e) { e.preventDefault(); const t = document.getElementById('wishlistInput').value.trim(); if (!t) return; appState.wishlists.push({ id: 'wl-' + Date.now(), text: t, person: document.getElementById('wishlistPersonSelect').value }); document.getElementById('wishlistInput').value = ''; saveState(); renderWishlists(); }
     function renderWishlists() { const ul = document.getElementById('wishlistList'); if (ul) ul.innerHTML = appState.wishlists.map((w) => `<li class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium">${w.person}: ${w.text}</li>`).join(''); }
     function addFridaTask(e) { e.preventDefault(); const t = document.getElementById('fridaTaskInput').value.trim(); if (!t) return; appState.fridaTasks.push({ id: 'ft-' + Date.now(), text: t, stars: Number(document.getElementById('fridaTaskStarsInput').value || 1), done: false }); document.getElementById('fridaTaskInput').value = ''; saveState(); renderFridaTasks(); }
