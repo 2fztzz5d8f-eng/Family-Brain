@@ -965,7 +965,10 @@
       if (!room || !anonKey) return notify && showToast('Bitte Raumname und Anon Key eingeben.', 'warn');
       try {
         const res = await fetch(`${CLOUD_SYNC_BASE_URL}/rest/v1/family_brain_rooms?room=eq.${encodeURIComponent(room)}&select=payload`, { headers: buildSupabaseHeaders(anonKey) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}${errText ? ` · ${errText.slice(0, 110)}` : ''}`);
+        }
         const rows = await res.json();
         if (Array.isArray(rows) && rows[0]?.payload) {
           applyIncomingSyncedState(rows[0].payload);
@@ -986,7 +989,10 @@
           headers: buildSupabaseHeaders(anonKey, { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
           body: JSON.stringify([{ room, payload: appState, updated_at: new Date().toISOString() }])
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}${errText ? ` · ${errText.slice(0, 110)}` : ''}`);
+        }
         if (notify) showToast('Datenstand in der Cloud gesichert.', 'success');
       } catch (err) {
         if (notify) showToast(`Cloud-Speichern fehlgeschlagen (${err.message}).`, 'warn');
