@@ -1276,17 +1276,43 @@
     function ingestIcsText(rawText, categoryKey) {
       const unfolded = String(rawText || '').replace(/\r?\n[ \t]/g, '');
       const blocks = unfolded.split(/BEGIN:VEVENT/i).slice(1);
+      const targetCategory = categoryKey || 'S_private';
       let count = 0;
+
       blocks.forEach((b, i) => {
         const dt = b.match(/DTSTART[^:\r\n]*:(\d{4})(\d{2})(\d{2})/i);
         const sum = b.match(/SUMMARY[^:\r\n]*:([^\r\n]+)/i);
+        const uidMatch = b.match(/UID[^:\r\n]*:([^\r\n]+)/i);
         if (!dt || !sum) return;
+
         const iso = `${dt[1]}-${dt[2]}-${dt[3]}`;
         const title = sum[1].trim();
-        if (categoryKey === 'E_private' && isWasteRelatedEventTitle(title)) return;
-        appState.specialEvents.push({ id: 'ics-' + Date.now() + '-' + i, date: iso, title, category: categoryKey || 'S_private', isImported: true });
+        const uid = uidMatch ? uidMatch[1].trim() : '';
+
+        if (targetCategory === 'E_private' && isWasteRelatedEventTitle(title)) return;
+
+        // Duplikat-Schutz: Prüfen, ob Termin per UID oder Datum + Titel + Kategorie bereits existiert
+        const alreadyExists = appState.specialEvents.some((ev) => {
+          if (uid && ev.icsUid && ev.icsUid === uid) return true;
+          return (
+            ev.date === iso &&
+            String(ev.title || '').trim() === title &&
+            (ev.category || 'S_private') === targetCategory
+          );
+        });
+        if (alreadyExists) return;
+
+        appState.specialEvents.push({
+          id: 'ics-' + Date.now() + '-' + i,
+          icsUid: uid || `ics-${targetCategory}-${iso}-${title}`,
+          date: iso,
+          title,
+          category: targetCategory,
+          isImported: true
+        });
         count++;
       });
+
       if (count) { sanitizeSpecialEventsForEPrivate(); saveState(); renderCalendar(); renderDailyView(); }
       return count;
     }
@@ -1342,12 +1368,6 @@
       } else {
         showToast(`${total} neue Termine importiert${failed > 0 ? ` (${failed} Feed-Fehler)` : ''}.`, total ? 'success' : 'info');
       }
-    }
-
-    async function syncAllCalendarFeeds() {
-      let total = 0;
-      for (const f of appState.calendarFeeds) total += await syncSingleCalendarFeed(f.id, false);
-      showToast(`${total} Termine importiert.`, total ? 'success' : 'info');
     }
 
     function importPastedIcsContent() {
